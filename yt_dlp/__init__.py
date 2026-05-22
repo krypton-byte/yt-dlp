@@ -594,6 +594,10 @@ def validate_options(opts):
         # Do not unnecessarily download audio
         opts.format = 'bestaudio/best'
 
+    # --stream-comments implies --write-comments
+    if getattr(opts, 'stream_comments', False):
+        opts.getcomments = True
+
     if opts.getcomments and opts.writeinfojson is None and not opts.embed_infojson:
         # If JSON is not printed anywhere, but comments are requested, save it to file
         if not opts.dumpjson or opts.print_json or opts.dump_single_json:
@@ -869,6 +873,7 @@ def parse_options(argv=None):
         'allow_playlist_files': opts.allow_playlist_files,
         'clean_infojson': opts.clean_infojson,
         'getcomments': opts.getcomments,
+        'stream_comments': getattr(opts, 'stream_comments', False),
         'writethumbnail': opts.writethumbnail is True,
         'write_all_thumbnails': opts.writethumbnail == 'all',
         'writelink': opts.writelink,
@@ -1066,8 +1071,24 @@ def _real_main(argv=None):
                 if all_urls:
                     ydl.report_warning('URLs are ignored due to --load-info-json')
                 return ydl.download_with_info_file(expand_path(opts.load_info_filename))
-            else:
-                return ydl.download(all_urls)
+
+            # Handle streaming comment mode
+            if getattr(opts, 'stream_comments', False):
+                from .extractor.youtube._comments_stream import CommentStreamWriter
+                writer = CommentStreamWriter()
+                for url in all_urls:
+                    try:
+                        for comment in ydl.extract_comments(url):
+                            writer.write_comment(comment)
+                    except KeyboardInterrupt:
+                        break
+                    except Exception as e:
+                        ydl.report_error(f'Error streaming comments for {url}: {e}')
+                writer.finalize()
+                ydl.to_screen(f'Streamed {writer.count} comments')
+                return 0
+
+            return ydl.download(all_urls)
         except DownloadCancelled:
             ydl.to_screen('Aborting remaining downloads')
             return 101

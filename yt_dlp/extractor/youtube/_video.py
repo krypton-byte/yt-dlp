@@ -4574,7 +4574,19 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                     self._has_badge(badges, BadgeType.AVAILABILITY_UNLISTED)
                     or get_first(microformats, 'isUnlisted', expected_type=bool))))
 
-        info['__post_extractor'] = self.extract_comments(webpage_ytcfg, video_id, contents, webpage)
+        # Streaming comment support: when streaming mode is active, skip the
+        # blocking __post_extractor (which eagerly fetches ALL comments into a
+        # list) and expose only the lazy __comment_stream__ generator instead.
+        if self.get_param('stream_comments'):
+            comment_stream = self.extract_comments_stream(webpage_ytcfg, video_id, contents, webpage)
+            if comment_stream is not None:
+                info['__comment_stream__'] = comment_stream
+                # No-op post extractor: avoids blocking on full comment fetch
+                info['__post_extractor'] = lambda: {'comments': None, 'comment_count': None}
+            else:
+                info['__post_extractor'] = self.extract_comments(webpage_ytcfg, video_id, contents, webpage)
+        else:
+            info['__post_extractor'] = self.extract_comments(webpage_ytcfg, video_id, contents, webpage)
 
         self.mark_watched(video_id, player_responses)
 

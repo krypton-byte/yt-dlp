@@ -306,6 +306,9 @@ class YoutubeDL:
     clean_infojson:    Remove internal metadata from the infojson
     getcomments:       Extract video comments. This will not be written to disk
                        unless writeinfojson is also given
+    stream_comments:   Stream comments incrementally in NDJSON format to stdout.
+                       Implies getcomments. Each comment is emitted as a single
+                       JSON line as soon as it is extracted
     writethumbnail:    Write the thumbnail image to a file
     allow_playlist_files: Whether to write playlists' description, infojson etc
                        also to disk when using the 'write*' options
@@ -1689,6 +1692,45 @@ class YoutubeDL:
             extractors_restricted = self.params.get('allowed_extractors') not in (None, ['default'])
             self.report_error(f'No suitable extractor{format_field(ie_key, None, " (%s)")} found for URL {url}',
                               tb=False if extractors_restricted else None)
+
+    def extract_comments(self, url, ie_key=None):
+        """
+        Extract and yield comments incrementally from a URL.
+
+        This is a streaming API that yields comment dicts one at a time,
+        avoiding accumulating all comments in memory.
+
+        Usage:
+            with YoutubeDL({'getcomments': True}) as ydl:
+                for comment in ydl.extract_comments(url):
+                    process(comment)
+
+        @param url: URL to extract comments from
+        @param ie_key: Use only the extractor with this key
+        @returns: Generator yielding comment dicts
+        """
+        # Temporarily enable comment extraction
+        original_getcomments = self.params.get('getcomments')
+        original_stream = self.params.get('stream_comments')
+        self.params['getcomments'] = True
+        self.params['stream_comments'] = True
+        try:
+            info = self.extract_info(url, download=False, ie_key=ie_key)
+            if info is None:
+                return
+
+            comment_stream = info.get('__comment_stream__')
+            if comment_stream is not None:
+                yield from comment_stream
+            else:
+                # Fallback: if __comment_stream__ is not available,
+                # yield from accumulated comments (if any)
+                self.post_extract(info)
+                for comment in info.get('comments') or []:
+                    yield comment
+        finally:
+            self.params['getcomments'] = original_getcomments
+            self.params['stream_comments'] = original_stream
 
     def _handle_extraction_exceptions(func):
         @functools.wraps(func)

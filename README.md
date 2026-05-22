@@ -716,6 +716,10 @@ Tip: Use `CTRL`+`F` (or `Command`+`F`)  to search by keywords
     --no-write-comments             Do not retrieve video comments unless the
                                     extraction is known to be quick (Alias:
                                     --no-get-comments)
+    --stream-comments               Stream video comments as they are extracted
+                                    instead of keeping them all in memory.
+                                    Useful for videos with many comments.
+                                    Implies --write-comments
     --load-info-json FILE           JSON file containing the video information
                                     (created with the "--write-info-json" option)
     --cookies FILE                  Netscape formatted file to read cookies from

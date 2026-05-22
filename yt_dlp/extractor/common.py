@@ -3924,6 +3924,27 @@ class InfoExtractor:
     def _get_comments(self, *args, **kwargs):
         raise NotImplementedError('This method must be implemented by subclasses')
 
+    def extract_comments_stream(self, *args, **kwargs):
+        """
+        Return a streaming iterator over comments, yielding each comment
+        dict as it is extracted. This avoids accumulating all comments
+        in memory.
+
+        Returns None if comments are not enabled.
+        Returns a CommentStreamIterator if streaming is possible.
+
+        Raises CommentsDisabled if comments are disabled for the video.
+        """
+        if not self.get_param('getcomments'):
+            return None
+        try:
+            generator = self._get_comments(*args, **kwargs)
+        except self.CommentsDisabled:
+            return None
+
+        from .youtube._comments_stream import CommentStreamIterator
+        return CommentStreamIterator(generator, ie=self)
+
     @staticmethod
     def _merge_subtitle_items(subtitle_list1, subtitle_list2):
         """ Merge subtitle items for one language. Items with duplicated URLs/data

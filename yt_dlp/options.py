@@ -1531,6 +1531,13 @@ def create_parser():
         action='store_false', dest='getcomments',
         help='Do not retrieve video comments unless the extraction is known to be quick (Alias: --no-get-comments)')
     filesystem.add_option(
+        '--stream-comments',
+        action='store_true', dest='stream_comments', default=False,
+        help=(
+            'Stream comments incrementally in NDJSON format to stdout. '
+            'Implies --write-comments. Each comment is emitted as a single JSON line as soon as it is extracted. '
+            'Suitable for piping into Kafka, Redis, ClickHouse, PostgreSQL COPY, and other streaming systems'))
+    filesystem.add_option(
         '--load-info-json',
         dest='load_info_filename', metavar='FILE',
         help='JSON file containing the video information (created with the "--write-info-json" option)')
